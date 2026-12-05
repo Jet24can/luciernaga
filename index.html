@@ -548,6 +548,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
   }
 
   // ---------- Voz
+  // Lo que dice la voz, escrito como suena: algunas voces leen "Inhalá" como "iñalá"
+  const SPOKEN = { 'Inhalá':'inala', 'Exhalá':'exhala', 'Sostené':'sostené', 'Pausá':'pausa' };
   function say(text){
     if (!$('#optVoice').checked || !('speechSynthesis' in window)) return;
     try {
@@ -804,7 +806,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
         $('#phase').textContent = name;
         if ($('#optBell').checked) bell(BELLS[name]);
         buzz(VIB[name]);
-        say(name);
+        say(SPOKEN[name] || name);
         if (!reduce && (name === 'Inhalá' || name === 'Exhalá')) ripples.push(now);
       }
       const rem = Math.max(0, Math.ceil((sTotal - el)/1000));
