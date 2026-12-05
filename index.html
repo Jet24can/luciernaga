@@ -139,6 +139,24 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
 .row .primary{flex:1 1 200px;width:auto}
 .row .ghost{flex:1 1 140px}
 
+.welcome{touch-action:pan-y}
+.wtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.dots{display:flex;gap:6px;align-items:center}
+.dots i{width:7px;height:7px;border-radius:4px;background:var(--line);transition:width .3s,background .3s}
+.dots i.on{width:22px;background:var(--glow)}
+.welcome article{min-height:228px}
+.welcome h2{font-family:"Italiana",Georgia,serif;font-weight:400;font-size:2.05rem;letter-spacing:.04em;margin:0 0 8px}
+.welcome p{margin:0 0 10px;line-height:1.55}
+.welcome .small{font-size:.88rem;color:var(--ink-soft)}
+.welcome .live{font-family:"Italiana",Georgia,serif;font-size:1.7rem;letter-spacing:.06em;text-align:center;color:var(--glow);margin:12px 0 0}
+.rhythms{list-style:none;margin:0 0 10px;padding:0}
+.rhythms li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.rhythms li:last-child{border-bottom:0}
+.rhythms b{flex:0 0 5.6em}
+.wnav{display:flex;gap:8px;margin-top:8px}
+.wnav .primary{flex:1;margin-top:0;padding:0 14px}
+.wnav .ghost{flex:none;padding:0 18px}
+
 .tip{
   position:fixed;z-index:3;max-width:240px;padding:10px 14px;border-radius:14px;
   background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
@@ -215,9 +233,41 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
       <button class="linkish" id="importBtn">Recuperar una copia</button>
       <button class="linkish" id="installBtn" hidden>Instalar en el celu</button>
       <button class="linkish" id="clear" hidden>Vaciar mi cielo</button>
+      <button class="linkish" id="welcomeAgain">Ver la bienvenida otra vez</button>
     </div>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
     <p class="note" id="note" aria-live="polite"></p>
+  </section>
+
+  <section class="panel welcome" id="welcome" hidden aria-label="Bienvenida" aria-roledescription="carrusel">
+    <div class="wtop">
+      <span class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+      <button class="linkish" id="wSkip">Saltar</button>
+    </div>
+    <article data-step="0">
+      <h2>Seguí la luz</h2>
+      <p>Cuando la luz crece, inhalá. Cuando se achica, soltá el aire. No hace falta nada más.</p>
+      <p class="live" id="wLive" aria-hidden="true">Inhalá</p>
+    </article>
+    <article data-step="1" hidden>
+      <h2>Elegí cómo te sentís</h2>
+      <ul class="rhythms">
+        <li><b>Suave</b>para empezar o bajar un cambio</li>
+        <li><b>Dormir</b>antes de acostarte</li>
+        <li><b>Caja</b>para concentrarte</li>
+        <li><b>Equilibrio</b>para el día a día</li>
+      </ul>
+      <p class="small">¿Apuro? Tocá <b>Calmarme ya</b> y en 2 minutos estás mejor.</p>
+    </article>
+    <article data-step="2" hidden>
+      <h2>Tu cielo</h2>
+      <p>Cada vez que meditás, nace una estrella con tu intención. Tocala cuando quieras releerla.</p>
+      <p class="small">Tus estrellas viven en este celu. Si lo cambiás, usá <b>Guardar copia del cielo</b>.</p>
+    </article>
+    <div class="wnav">
+      <button class="ghost" id="wBack" hidden>Atrás</button>
+      <button class="primary" id="wNext">Siguiente</button>
+    </div>
   </section>
 
   <div class="session-foot" id="session" hidden>
@@ -275,6 +325,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
   let pat, cycleLen, sStart = 0, sTotal = 0, lastKey = -1, lastSec = -1, hintTimer = null, hintIdx = 0;
   let breath = 0.5, animIdx = -1, animBorn = 0;
   const ripples = [];
+  let demoStar = null, wIdx = 0, wStart = 0;
+  const breathing = () => mode === 'session' || (mode === 'welcome' && wIdx === 0);
 
   // ---------- Canvas
   const cv = $('#sky'), ctx = cv.getContext('2d'), slot = $('#slot');
@@ -351,7 +403,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
     // Orbe
     const r = slot.getBoundingClientRect();
     const cx = r.left + r.width/2, cy = r.top + r.height/2, r0 = r.width*0.27;
-    const R = mode === 'session' ? r0*(0.68 + 0.6*breath) : r0*(0.86 + 0.2*breath);
+    const R = breathing() ? r0*(0.68 + 0.6*breath) : r0*(0.86 + 0.2*breath);
 
     // Estrellas de memoria
     data.stars.forEach((m, i) => {
@@ -373,8 +425,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
       sparkle(x, y, 2.6*k, t + i*1.3);
     });
 
+    // Estrella de muestra en la bienvenida
+    if (demoStar){
+      const p = Math.min(1, (now - demoStar.born)/2600), e = ease(p);
+      const x = lerp(cx, demoStar.x*W, e), y = lerp(cy, demoStar.y*H, e) - Math.sin(Math.PI*e)*H*0.14;
+      sparkle(x, y, 2.6*(0.5 + 0.8*Math.sin(Math.PI*e) + 0.5*e), t);
+    }
+
     // Luciérnagas
-    const target = mode === 'session' ? 0.12 + breath*0.8 : mode === 'finish' ? 0.55 : 0.12;
+    const target = breathing() ? 0.12 + breath*0.8 : mode === 'finish' ? 0.55 : 0.12;
     for (const f of flies){
       f.pull += (target - f.pull) * (reduce ? 0.05 : f.lag);
       const wx = f.hx*W + (reduce ? 0 : Math.sin(t*f.s1 + f.ph)*34);
@@ -521,6 +580,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
     $('#home').hidden = m !== 'home';
     $('#session').hidden = m !== 'session';
     $('#finish').hidden = m !== 'finish';
+    $('#welcome').hidden = m !== 'welcome';
+    if (m !== 'welcome') demoStar = null;
     $('#top').hidden = m === 'session';
     $('#hint').hidden = m !== 'session';
     document.body.classList.toggle('in-session', m === 'session');
@@ -752,6 +813,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
         $('#clock').textContent = rem > 0 ? `${Math.floor(rem/60)}:${String(rem%60).padStart(2,'0')}` : 'Terminando la última respiración';
       }
     } else {
+      if (mode === 'welcome' && wIdx === 0){
+        const c = (now - wStart) % 10000;
+        breath = c < 4000 ? ease(c/4000) : 1 - ease((c - 4000)/6000);
+        const lbl = c < 4000 ? 'Inhalá' : 'Soltá el aire';
+        if ($('#wLive').textContent !== lbl) $('#wLive').textContent = lbl;
+        draw(now); requestAnimationFrame(frame); return;
+      }
       const target = mode === 'finish' ? 0.9 : 0.5 + 0.5*Math.sin(now/1000 * 2*Math.PI/9);
       breath += (target - breath) * 0.03;
     }
@@ -786,8 +854,47 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--aura);outline-o
     addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   }
 
+  // ---------- Bienvenida (solo la primera vez)
+  const WKEY = 'luciernaga-bienvenida';
+  const steps = [...document.querySelectorAll('#welcome article')];
+  function goStep(i, feedback = true){
+    wIdx = Math.max(0, Math.min(steps.length - 1, i));
+    steps.forEach((a, k) => a.hidden = k !== wIdx);
+    document.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k === wIdx));
+    $('#wBack').hidden = wIdx === 0;
+    $('#wNext').textContent = wIdx === steps.length - 1 ? 'Empezar mi primera sesión' : 'Siguiente';
+    if (wIdx === 0) wStart = performance.now();
+    demoStar = wIdx === 2 ? { x:0.8, y:0.3, born:performance.now() } : null;
+    if (feedback){ initAudio(); if (ac) bell([392, 440, 523.3][wIdx], .035); buzz([12]); }
+  }
+  function openWelcome(){ show('welcome'); goStep(0, false); }
+  function closeWelcome(){ try { localStorage.setItem(WKEY, '1'); } catch(e){} }
+  $('#wNext').addEventListener('click', () => {
+    if (wIdx < steps.length - 1) return goStep(wIdx + 1);
+    closeWelcome();
+    startSession('suave', 1, val('amb'), 'Tu primera sesión: un minuto, nada más. Seguí la luz.');
+  });
+  $('#wBack').addEventListener('click', () => goStep(wIdx - 1));
+  $('#wSkip').addEventListener('click', () => { closeWelcome(); show('home'); });
+  $('#welcomeAgain').addEventListener('click', openWelcome);
+  // deslizar con el dedo
+  let sx = null;
+  $('#welcome').addEventListener('pointerdown', e => { sx = e.clientX; });
+  $('#welcome').addEventListener('pointerup', e => {
+    if (sx === null) return; const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 50) goStep(wIdx + (dx < 0 ? 1 : -1));
+  });
+  addEventListener('keydown', e => {
+    if (mode !== 'welcome') return;
+    if (e.key === 'ArrowRight') goStep(wIdx + 1);
+    if (e.key === 'ArrowLeft') goStep(wIdx - 1);
+  });
+
   show('home'); renderStats(); renderTools();
   requestAnimationFrame(frame);
+  const seen = (() => { try { return localStorage.getItem(WKEY) === '1'; } catch(e){ return false; } })();
+  const sosLink = new URLSearchParams(location.search).get('sos') === '1';
+  if (!seen && data.stars.length === 0 && !sosLink) openWelcome();
 
   // Atajo "Calmarme ya" desde el ícono de la app (mantener apretado)
   if (new URLSearchParams(location.search).get('sos') === '1'){

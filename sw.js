@@ -1,6 +1,6 @@
 // Luciérnaga: funciona sin internet.
 // Al cambiar algo de la app, subí el número de versión para que los celulares se actualicen.
-const VERSION = 'luciernaga-v2';
+const VERSION = 'luciernaga-v3';
 const CORE = [
   '/',
   '/index.html',
